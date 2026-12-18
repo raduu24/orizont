@@ -6,7 +6,7 @@ Proiect fotografic interactiv realizat pentru disciplina Tehnologii Multimedia Ã
 
 ## Echipa
 
-- Constantinescu Anamaria Alexandra
+- Constantin Anamaria Alexandra
 - Dinculescu Bianca
 - Aldescu Irina Maria
 

@@ -11,7 +11,7 @@ window.ORIZONT = {
   "echipa": [
     {
       "cod": "anamaria",
-      "nume": "Constantinescu",
+      "nume": "Constantin",
       "prenume": "Anamaria Alexandra"
     },
     {
