@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#faf9f5">
   <title>Orizont · Peisaje dincolo de obiectiv</title>
-  <meta name="description" content="Nouă fotografii de peisaj, de la poteci de munte la străzile Florenței. Un proiect de editare fotografică în Adobe Photoshop, la ASE București.">
+  <meta name="description" content="Nouă fotografii de peisaj, de la poteci de munte la străzile Florenței. Un proiect de editare fotografică în Photopea, la ASE București.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="style.css">
   <script defer src="data.js"></script>
+  <script defer src="tranzitii.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body id="sus">
@@ -56,7 +57,15 @@
     <section class="collection shell" id="galerie" aria-labelledby="galleryTitle">
       <div class="gallery-head">
         <h2 id="galleryTitle">Galerie <em>foto</em></h2>
-        <div role="group" class="filters" aria-label="Categorii de peisaje"></div>
+        <div class="gallery-tools">
+          <div role="group" class="filters" aria-label="Categorii de peisaje"></div>
+          <button type="button" class="layout" aria-label="Detalii lângă fotografii" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <g class="layout-side"><rect x="2" y="3" width="10" height="18" rx="1"/><path d="M16 8h6m-6 4h6m-6 4h4"/></g>
+              <g class="layout-below"><rect x="4" y="2" width="16" height="12" rx="1"/><path d="M4 18h16M4 22h11"/></g>
+            </svg>
+          </button>
+        </div>
         <span class="sr" role="status"></span>
       </div>
       <div class="works"></div>
@@ -65,14 +74,13 @@
       <div class="shell project-grid">
         <div class="prose">
           <h2 id="aboutTitle">Despre <em>proiect</em></h2>
-          <p>Orizont este un site de prezentare realizat în concept «mobile first» pentru disciplina Tehnologii Multimedia în Marketing. Tema aleasă este fotografia de peisaj, un domeniu în care compoziția, lumina și culorile joacă un rol esențial în transmiterea emoțiilor și în construirea unei identități vizuale.</p>
-          <p>Proiectul cuprinde nouă fotografii originale, surprinse în mediul natural și urban, și urmărește transformarea acestora prin intermediul instrumentelor de editare din Adobe Photoshop.</p>
-          <p>Fiecare lucrare evidențiază procesul de prelucrare digitală printr-o comparație interactivă între imaginea originală și cea editată, facilitând observarea modificărilor și înțelegerea tehnicilor utilizate.</p>
+          <div class="project-copy"></div>
         </div>
         <div class="credits">
           <h3 class="eyebrow">Proiect realizat de</h3>
           <ul></ul>
           <div class="school"></div>
+          <p class="software">Prelucrare digitală în Photopea</p>
           <a class="text-link" href="despre.html">Despre noi</a>
         </div>
       </div>

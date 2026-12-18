@@ -39,7 +39,7 @@
     return member ? fullName(member) : (w.autoare || '').trim();
   };
   const details = [cfg.facultate, cfg.master, cfg.an && 'Anul ' + cfg.an, cfg.grupa && 'Grupa ' + cfg.grupa, cfg.seria && 'Seria ' + cfg.seria];
-  const photo = (w, lazy = true) => {
+  const photo = (w, lazy = true, edited = false) => {
     const img = el('img', 'original');
     img.alt = w.alt || w.titlu;
     img.width = w.latime;
@@ -48,7 +48,10 @@
     img.decoding = 'async';
     if (lazy) img.loading = 'lazy';
     else img.fetchPriority = 'high';
-    img.src = w.original;
+    if (edited && w.editata) {
+      img.onerror = () => { img.onerror = null; img.src = w.original; };
+      img.src = w.editata;
+    } else img.src = w.original;
     return img;
   };
 
@@ -83,7 +86,7 @@
   const hero = $('.hero');
   const isGallery = !!$('.works');
   const drawCover = (work, first) => {
-    const img = photo(work, false);
+    const img = photo(work, false, true);
     img.style.objectPosition = work.pozitie || 'center';
     if (first) img.classList.add('visible');
     img.setAttribute('aria-hidden', true);
@@ -152,7 +155,9 @@
     node.classList.add('reveal');
     entrance.observe(node);
   };
+  cfg.proiect.forEach(text => $('.project-copy').append(el('p', '', text)));
   if (!isGallery) {
+    animate($('.team-project .prose'));
     $('.university').textContent = cfg.universitate;
     cfg.echipa.forEach(m => {
       const row = el('article','member');
@@ -170,7 +175,10 @@
         works.forEach(w => {
           const a = el('a');
           a.href = 'index.html#lucrare-' + w.id;
-          a.append(photo(w), el('span','',w.titlu));
+          const miniature = photo(w, true, true);
+          miniature.alt = '';
+          a.style.setProperty('--thumb-ratio', w.latime / w.inaltime);
+          a.append(miniature, el('span','',w.titlu));
           links.append(a);
         });
         row.append(links);
@@ -243,17 +251,19 @@
     vertical: 'Separator vertical', orizontal: 'Separator orizontal', lupa: 'Lupă',
     tranzitie: 'Tranziție', progresiv: 'Dezvăluire progresivă'
   };
-  function compare(frame, work, inViewer) {
+function compare(frame, work) {
     const mode = modeNames[work.efect] ? work.efect : 'vertical';
     const lens = mode === 'lupa', flip = mode === 'tranzitie';
     const horizontal = mode === 'orizontal', radial = mode === 'progresiv';
-    const state = positions.get(work.id) || {x: 50, y: 50, solo: '', active: false};
+    const state = positions.get(work.id) || {x: 50, y: 50, solo: 'before', previous: 'before'};
     positions.set(work.id, state);
     const after = el('img', 'after');
     after.src = work.editata;
     after.alt = '';
     after.draggable = false;
+    const transition = window.tranzitieOrizont(after, work.tranzitie, reduced);
     const surface = el('div','interaction');
+    surface.tabIndex = 0;
     const handle = el('span','handle');
     handle.innerHTML = glyph(mode);
     const line = el('span','line');
@@ -261,104 +271,135 @@
     surface.append(line);
     const beforeTag = button('label before-label', 'Înainte');
     const afterTag = button('label after-label', 'După');
+    const manual = button('compare-control', 'Compară · ' + modeNames[mode], mode);
+    manual.append(el('span', '', 'Compară'));
     beforeTag.textContent = 'Înainte';
     afterTag.textContent = 'După';
     frame.classList.add('paired', mode);
-    frame.append(after, surface, beforeTag, afterTag);
-    surface.tabIndex = 0;
-    surface.setAttribute('role', flip ? 'button' : 'slider');
-    surface.setAttribute('aria-label', (flip ? 'Varianta editată' : modeNames[mode]) + ' · ' + work.titlu);
-    if (!flip) {
-      surface.setAttribute('aria-orientation', horizontal ? 'vertical' : 'horizontal');
-      surface.setAttribute('aria-valuemin', '0');
-      surface.setAttribute('aria-valuemax', '100');
-    }
-    const render = () => {
-      const {x,y,solo} = state;
+    frame.dataset.tranzitie = work.tranzitie;
+    frame.append(after, surface, beforeTag, afterTag, manual);
+
+    function paintPosition() {
+      const {x,y} = state;
       const val = Math.round(horizontal ? y : x);
       frame.style.setProperty('--x', x + '%');
       frame.style.setProperty('--y', y + '%');
       frame.style.setProperty('--radius', (x * .72) + '%');
-      frame.dataset.solo = solo;
-      beforeTag.setAttribute('aria-pressed', solo === 'before' || (flip && !solo));
-      afterTag.setAttribute('aria-pressed', solo === 'after');
-      if (flip) surface.setAttribute('aria-pressed', solo === 'after');
-      else {
+      frame.style.setProperty('--mix', x/100);
+      if (!state.solo) {
         surface.setAttribute('aria-valuenow', val);
         const part = lens ? 'X ' + Math.round(x) + '%, Y ' + Math.round(y) + '%' : val + '%';
-        surface.setAttribute('aria-valuetext', solo ? (solo === 'before' ? 'Înainte' : 'După') : part);
+        surface.setAttribute('aria-valuetext', part);
       }
-    };
-    frame.sync = render;
+    }
+    function render(animate = false) {
+      const {solo} = state;
+      frame.dataset.solo = solo;
+      beforeTag.setAttribute('aria-pressed', solo === 'before');
+      afterTag.setAttribute('aria-pressed', solo === 'after');
+      manual.setAttribute('aria-pressed', !solo);
+      if (solo) {
+        surface.setAttribute('role','button');
+        surface.setAttribute('aria-pressed',solo === 'after');
+        surface.setAttribute('aria-label','Varianta editată · ' + work.titlu);
+        for (const k of ['orientation','valuenow','valuetext','valuemin','valuemax']) surface.removeAttribute('aria-' + k);
+        transition.play(solo === 'after', animate);
+      } else {
+        transition.clear();
+        surface.removeAttribute('aria-pressed');
+        surface.setAttribute('role', 'slider');
+        surface.setAttribute('aria-label', modeNames[mode] + ' · ' + work.titlu);
+        surface.setAttribute('aria-orientation', horizontal ? 'vertical' : 'horizontal');
+        surface.setAttribute('aria-valuemin', '0');
+        surface.setAttribute('aria-valuemax', '100');
+        paintPosition();
+      }
+    }
+    frame.sync = () => render();
     render();
-    let demo;
-    function interact() {
-      state.active = true;
-      if (demo) { demo.cancel(); demo = null; }
-    }
-    if (!inViewer && !state.active && !reduced.matches && (horizontal || mode === 'vertical')) {
-      const show = new IntersectionObserver(([entry]) => {
-        if (!entry.isIntersecting) return;
-        show.disconnect();
-        if (state.active || reduced.matches || !frame.animate) return;
-        const key = horizontal ? '--y' : '--x';
-        if (window.CSS?.registerProperty) demo = frame.animate(
-          [{[key]:'50%'},{[key]:'42%'},{[key]:'50%'}],
-          {duration:1050, easing:'ease-in-out', delay:240}
-        );
-      }, {threshold: .28});
-      show.observe(frame);
-    }
+
     function select(side) {
-      interact();
-      state.solo = !flip && state.solo === side ? '' : side;
+      if (state.solo === side) return;
+      const fromSingle = !!state.solo;
+      state.solo = side;
+      state.previous = side;
+      render(fromSingle);
+    }
+    const toggle = () => select(state.solo === 'after' ? 'before' : 'after');
+    function startManual() {
+      if (!state.solo) return;
+      state.previous = state.solo;
+      state.solo = '';
       render();
     }
     beforeTag.onclick = () => select('before');
     afterTag.onclick = () => select('after');
-    const toggle = () => select(state.solo === 'after' ? 'before' : 'after');
+    manual.onclick = e => {
+      if (state.solo) {
+        startManual();
+        if (e.detail === 0) surface.focus({preventScroll:true});
+      } else select(state.previous);
+    };
+
     const clamp = n => Math.max(0, Math.min(100,n));
     const point = e => {
-      const r = (radial && !state.solo ? line : surface).getBoundingClientRect();
-      state.solo = '';
+      const r = (radial || flip ? line : surface).getBoundingClientRect();
       state.x = clamp(100*(e.clientX-r.left)/r.width);
       if (horizontal || lens) state.y = clamp(100*(e.clientY-r.top)/r.height);
-      render();
+      paintPosition();
     };
-    let id = null;
-    if (flip) surface.onclick = toggle;
-    else {
-      surface.onpointerdown = e => {
-        if (!e.isPrimary || e.button !== 0) return;
-        interact();
-        id = e.pointerId;
-        surface.setPointerCapture(id);
-        point(e);
-      };
-      surface.onpointermove = e => {
-        if (id === e.pointerId || (lens && !state.solo && e.pointerType === 'mouse')) {
-          interact();
-          point(e);
-        }
-      };
-      surface.onlostpointercapture = () => { id = null; };
-    }
+    let down = null;
+    let dragged = false;
+    surface.onpointerdown = e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      down = {id:e.pointerId,x:e.clientX,y:e.clientY};
+      dragged = false;
+      surface.setPointerCapture(e.pointerId);
+    };
+    surface.onpointermove = e => {
+      if (!down) {
+        if (lens && !state.solo && e.pointerType === 'mouse') point(e);
+        return;
+      }
+      if (down.id !== e.pointerId) return;
+      const dx = Math.abs(e.clientX-down.x), dy = Math.abs(e.clientY-down.y);
+      if (!dragged && Math.max(dx,dy) < 6) return;
+      if (!dragged && e.pointerType === 'touch' && dy > dx && !e.target.closest('.handle')) {
+        if (state.solo || (!lens && !horizontal)) return;
+      }
+      dragged = true;
+      startManual();
+      point(e);
+    };
+    surface.onlostpointercapture = surface.onpointercancel = () => { down = null; };
+    surface.onclick = e => {
+      if (dragged && e.detail !== 0) { dragged = false; return; }
+      if (state.solo) toggle();
+      else if (flip) {
+        const old = state.x / 100;
+        state.x = state.x < 50 ? 100 : 0;
+        paintPosition();
+        if (!reduced.matches) after.animate([{opacity:old},{opacity:state.x/100}], {duration:520,easing:'ease-in-out'});
+      } else if (e.detail === 0) select('after');
+      else point(e);
+    };
     surface.onkeydown = e => {
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
-        if (!e.repeat) flip ? toggle() : select('after');
+        if (!e.repeat) state.solo ? toggle() : select('after');
         return;
       }
-      if (flip || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)) return;
+      if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key)) return;
+      if (state.solo && frame.closest('dialog') && ['ArrowLeft','ArrowRight'].includes(e.key)) return;
       e.preventDefault();
-      interact();
-      state.solo = '';
+      startManual();
       const axis = horizontal || (lens && ['ArrowDown','ArrowUp'].includes(e.key)) ? 'y' : 'x';
       const positive = e.key === 'ArrowRight' || e.key === 'ArrowDown';
       state[axis] = e.key === 'Home' ? 0 : e.key === 'End' ? 100 : clamp(state[axis] + (positive ? 1 : -1) * (e.shiftKey ? 10 : 2));
-      render();
+      paintPosition();
     };
   }
+
   const viewer = $('.viewer');
   const stage = $('.stage');
   let current = 0;
@@ -375,12 +416,15 @@
       expand = button('expand round', 'Ecran complet · ' + w.titlu, 'expand');
       expand.onclick = () => openViewer(w);
       frame.append(expand);
-      base.onclick = () => openViewer(w);
+      base.onclick = async () => {
+        if (await hasEdit(w)) $('.interaction',frame)?.click();
+        else openViewer(w);
+      };
     }
     frame.prepare = async () => {
       if (await hasEdit(w) && frame.isConnected) {
         base.onclick = null;
-        compare(frame, w, inViewer);
+        compare(frame, w);
         if (expand) frame.append(expand);
       }
     };
@@ -415,27 +459,47 @@
   });
   wireNavigation(viewer, display);
 
-  function caption(w) {
+function caption(w) {
     const block = el('div','caption');
+    const intro = el('div','caption-intro');
     const type = el('p', 'eyebrow kind');
     if (icons[w.categorie]) type.innerHTML = glyph(w.categorie);
-    type.append(document.createTextNode(w.categorie));
-    block.append(type, el('h3','',w.titlu));
-    const text = w.descriere?.trim() || w.legenda?.trim();
-    if (text) block.append(el('p','description', text));
-    const techniques = Array.isArray(w.tehnici) ? w.tehnici.filter(t => t.trim()).join(' · ') : w.tehnici;
-    if (techniques?.trim()) {
-      const row = el('div','techniques');
-      row.append(el('h4','eyebrow','Tehnici de prelucrare'), el('p','',techniques));
-      block.append(row);
+    type.append(document.createTextNode(w.tip || w.categorie));
+    intro.append(type, el('h3','',w.titlu));
+    if (author(w)) {
+      const byline = el('p', 'author');
+      const person = cfg.echipa.find(m => fullName(m) === author(w));
+      const link = el(person ? 'a' : 'span','',author(w));
+      if (person) link.href = 'despre.html#' + person.cod;
+      byline.append(link);
+      intro.append(byline);
     }
-    if (author(w)) block.append(el('p','author', author(w)));
+    const note = el('div','caption-text');
+    if (w.descriere?.trim()) note.append(el('p','description',w.descriere));
+    const techniques = (Array.isArray(w.tehnici) ? w.tehnici : [w.tehnici]).filter(t => t?.trim());
+    if (techniques.length) {
+      const row = el('div','techniques');
+      const list = el('ul');
+      techniques.forEach(t => list.append(el('li','',t)));
+      row.append(el('h4','eyebrow','Tehnici de prelucrare'), list);
+      note.append(row);
+    }
+    block.append(intro,note);
     return block;
   }
+  const layout = $('.layout');
+  layout.onclick = () => {
+    const side = $('.works').classList.toggle('editorial');
+    layout.setAttribute('aria-pressed',side);
+    layout.setAttribute('aria-label',side ? 'Detalii sub fotografii' : 'Detalii lângă fotografii');
+  };
+
   const articles = cfg.lucrari.map(w => {
     const wide = w.latime >= w.inaltime;
     const article = el('article','work ' + (wide ? 'wide' : 'portrait'));
     article.id = 'lucrare-' + w.id;
+    article.dataset.lucrare = w.numar;
+    article.setAttribute('aria-label', w.titlu);
     article.append(makeFrame(w), caption(w));
     $('.works').append(article);
     animate(article);
